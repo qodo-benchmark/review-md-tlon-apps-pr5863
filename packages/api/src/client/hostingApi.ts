@@ -261,6 +261,68 @@ export interface TlawnConfig {
   autoDiscoverChannels: boolean;
 }
 
+export interface TlawnOAuthGrant {
+  connected: boolean;
+  expired: boolean;
+  expiresAt: string | null;
+  hasRefreshToken: boolean;
+  provider: string;
+  scopes: string;
+  tokenType: string;
+}
+
+export interface TlawnOAuthStatus {
+  available: boolean;
+  grants: TlawnOAuthGrant[];
+}
+
+export type TlawnOAuthProviderKind = 'standard' | 'mcp_remote';
+
+export type TlawnOAuthUpstream =
+  | {
+      mode: 'proxy';
+      name: string;
+      url: string;
+    }
+  | {
+      mode: 'openapi';
+      name: string;
+      schemaUrl: string;
+    };
+
+export interface TlawnOAuthProvider {
+  authUrl?: string;
+  displayName: string;
+  id: string;
+  kind: TlawnOAuthProviderKind;
+  revokeUrl?: string;
+  scopes: string;
+  suggestedUpstream: TlawnOAuthUpstream;
+  template: string;
+  tokenUrl?: string;
+}
+
+interface TlawnOAuthProvidersResponse {
+  providers: TlawnOAuthProvider[];
+}
+
+export interface TlawnOAuthStartRequest {
+  providerId: string;
+  finalRedirectUrl: string;
+}
+
+export interface TlawnOAuthStartResponse {
+  authUrl: string;
+}
+
+interface RawTlawnOAuthStartResponse {
+  authorizeUrl: string;
+}
+
+function normalizeTlawnShipId(ship: string) {
+  return encodeURIComponent(ship.replace(/^~/, ''));
+}
+
 // --- Tlawn (bot) user-level endpoints ---
 
 export async function getTlawnProviderKeys(
@@ -325,6 +387,66 @@ export async function getTlawnProviderModels(
 
 export async function getTlawnBotInfo(ship: string): Promise<TlawnBotInfo> {
   return hostingFetch<TlawnBotInfo>(`/v1/tlawn/ships/${ship}`);
+}
+
+export async function getTlawnOAuthStatus(
+  ship: string
+): Promise<TlawnOAuthStatus> {
+  return hostingFetch<TlawnOAuthStatus>(
+    `/v1/tlawn/ships/${normalizeTlawnShipId(ship)}/oauth/status`
+  );
+}
+
+export async function getTlawnOAuthProviders(): Promise<TlawnOAuthProvider[]> {
+  const response = await hostingFetch<TlawnOAuthProvidersResponse>(
+    '/v1/tlawn/oauth/providers'
+  );
+  if (!Array.isArray(response.providers)) {
+    throw new HostingError(
+      'OAuth providers response did not include providers',
+      {
+        method: 'GET',
+        path: '/v1/tlawn/oauth/providers',
+        status: null,
+      }
+    );
+  }
+
+  return response.providers;
+}
+
+export async function startTlawnOAuth(
+  ship: string,
+  request: TlawnOAuthStartRequest
+): Promise<TlawnOAuthStartResponse> {
+  const body = {
+    provider: request.providerId,
+    returnTo: request.finalRedirectUrl,
+  };
+  const response = await hostingFetch<RawTlawnOAuthStartResponse>(
+    `/v1/tlawn/ships/${normalizeTlawnShipId(ship)}/oauth/start`,
+    jsonInit('POST', body)
+  );
+  const authUrl = response.authorizeUrl;
+  if (!authUrl) {
+    throw new HostingError('OAuth start did not return authorizeUrl', {
+      method: 'POST',
+      path: `/v1/tlawn/ships/${normalizeTlawnShipId(ship)}/oauth/start`,
+      status: null,
+    });
+  }
+
+  return { authUrl };
+}
+
+export async function deleteTlawnOAuthGrant(
+  ship: string,
+  providerId: string
+): Promise<void> {
+  await fetchVoid(
+    `/v1/tlawn/ships/${normalizeTlawnShipId(ship)}/oauth/grants/${encodeURIComponent(providerId)}`,
+    { method: 'DELETE' }
+  );
 }
 
 // These endpoints return `string | null` (not an object) so they can't go

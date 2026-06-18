@@ -59,6 +59,10 @@ export {
   setTlawnPrimaryModel,
   getTlawnProviderModels,
   getTlawnBotInfo,
+  getTlawnOAuthProviders,
+  getTlawnOAuthStatus,
+  startTlawnOAuth,
+  deleteTlawnOAuthGrant,
   getTlawnNickname,
   setTlawnNickname,
   getTlawnAvatar,
@@ -77,6 +81,13 @@ export type {
   TlawnBotInfo,
   TlawnConfig,
   TlawnProviderModel,
+  TlawnOAuthGrant,
+  TlawnOAuthProvider,
+  TlawnOAuthProviderKind,
+  TlawnOAuthStatus,
+  TlawnOAuthStartRequest,
+  TlawnOAuthStartResponse,
+  TlawnOAuthUpstream,
 } from './hostingApi';
 export * from './apiUtils';
 export * from './metagrabApi';
